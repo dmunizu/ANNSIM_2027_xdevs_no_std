@@ -1,0 +1,2 @@
+# Needed only for real sending over serial; --dry-run works with the standard library.
+pyserial>=3.5
