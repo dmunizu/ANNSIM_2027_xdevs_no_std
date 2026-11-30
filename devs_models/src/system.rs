@@ -32,7 +32,7 @@ pub struct ForecastSystem {
 }
 
 impl ForecastSystem {
-    /// `threshold`, `mean` and `std` are all in the target physical unit.
+    /// `threshold` is in µg/L.
     pub fn new(threshold: f32) -> Self {
         Self::build(
             Forecaster::new(),
@@ -42,7 +42,7 @@ impl ForecastSystem {
     }
 }
 
-// RtEngine attributes change depending on the target.
+// The Embassy runtime engine needs an output-subscriber bound. Tokio does not.
 #[cfg_attr(
     feature = "embassy",
     xdevs::rt_engine(in_channel_size = 2, out_channel_size = 5, max_out_subs = 2)

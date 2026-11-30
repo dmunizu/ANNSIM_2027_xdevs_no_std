@@ -68,7 +68,7 @@ const TOPIC_ALERTS: &str = "annsim_2027_xdevs/alerts";
 /// Alert threshold, in µg/L. The board subscribes to this topic.
 const TOPIC_THRESHOLD: &str = "annsim_2027_xdevs/threshold";
 /// Initial alert threshold in µg/L; runtime updates arrive on `TOPIC_THRESHOLD`.
-const ALERT_THRESHOLD_UG_L: f32 = 9.812215;
+const ALERT_THRESHOLD_UG_L: f32 = f32::MAX; // no alert until the first threshold update arrives
 /// Number of forecast horizons; alert events carry an index in `0..N_HORIZONS`.
 const N_HORIZONS: usize = 4;
 // Keepalive offered in CONNECT; the broker disconnects after 1.5x this without traffic.

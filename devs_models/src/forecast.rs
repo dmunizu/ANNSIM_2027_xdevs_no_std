@@ -1,9 +1,9 @@
 //! LSTM-based bloom forecaster.
 //!
 //! One event in, one forecast out. The input port carries a complete feature
-//! window: 30 blocks x 3 sensors from the 120 days of data.
-//! The model answers with four forecast horizons, in standard deviations of the
-//! phycocyanin training series.
+//! window: 30 four-day blocks (120 days) x 3 sensors (month, temperature and
+//! phycocyanin). The model answers with four forecast horizons, spaced 4 days
+//! apart (16, 20, 24, 28 days) in standard deviations of the training series.
 
 use ubloom_model::{FEATURES, OUT_DIM, predict};
 use xdevs::{Duration, prelude::*};

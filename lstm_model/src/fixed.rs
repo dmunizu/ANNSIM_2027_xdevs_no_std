@@ -55,7 +55,7 @@ pub fn div_by_power_of_two(val: i32, exponent: u32) -> i32 {
 pub fn multiply_by_quantized_mult(x: i32, mult: i32, shift: i32) -> i32 {
     let left = max(shift, 0) as u32;
     let right = max(-shift, 0) as u32;
-    // The C original shifts an int32 and lets the high bits fall off.
+    // The esp-nn C original shifts an int32 and lets the high bits fall off.
     let pre = sat_round_doubling_high_mul(x << left, mult);
     div_by_power_of_two(pre, right)
 }

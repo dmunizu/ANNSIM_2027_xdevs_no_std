@@ -22,7 +22,7 @@ message.
 Cross-platform (Windows, Linux, macOS). Needs only ``paho-mqtt``:
 
     pip install paho-mqtt
-    python3 show_forecasts.py --host 192.168.1.134
+    python3 show_forecasts.py  # add --host <broker-ip> if the broker is remote
 """
 
 from __future__ import annotations
@@ -171,7 +171,7 @@ def alert_word(state: bool | None) -> str:
 
 
 def render(state: State, broker: str) -> list[str]:
-    """The whole panel as a list of lines, so tests can check it without a TTY."""
+    """The whole panel as a list of lines, so it can be rendered without a TTY."""
     lines = [
         "ANNSIM 2027 - uBLOOM forecast monitor",
         f"broker {broker}   topics {TOPIC_ROOT}/forecasts  {TOPIC_ROOT}/alerts",

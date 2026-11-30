@@ -53,7 +53,7 @@ fn add(a: &[i8], b: &[i8], params: &Add, out: &mut [i8]) {
             (b[i] as i32 - params.zp2) << (params.left_shift as u32),
             params.in2.mult,
         );
-        // We use max for negative values to clamp to 0 instead of turning into a bit-equivalent u32.
+        // If shift is positive, -shift is negative, clamping to 0.
         let t1 = div_by_power_of_two(t1, max(-params.in1.shift, 0) as u32);
         let t2 = div_by_power_of_two(t2, max(-params.in2.shift, 0) as u32);
 
@@ -103,8 +103,7 @@ fn logistic(x: &[i8], table_idx: u8, out: &mut [i8]) {
 
 /// One inference is composed of TIMESTEPS timesteps of IN_PER_STEP features each, giving OUT_DIM forecast horizons.
 pub fn predict(features: &[i8; TIMESTEPS * IN_PER_STEP]) -> [f32; OUT_DIM] {
-    // Both hidden and cell states start at the zero vector.
-    // Preamble FILL produced a zero vector, so there is no learned initial state.
+    // Both hidden and cell states start at the zero vector. There is no learned initial state.
     let mut h = [0i8; HIDDEN];
     let mut c = [0i8; HIDDEN];
 

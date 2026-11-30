@@ -3,13 +3,8 @@
 //! The LSTM predicts values in standard deviations of the training series.
 //! This atomic DEVS model maps each horizon to physical units using the mean
 //! and standard deviation supplied when it is created. The unit itself
-//! (µg/L, °C, ...) is whatever unit those parameters are expressed in; no unit
+//! (µg/L, °C, ...) is whatever unit those parameters are expressed in, no unit
 //! is hard-coded here.
-//!
-//! This is the inverse of the training standardization only:
-//! `x = mean + sigma * std`. `XMIN`/`XMAX` belong to the input register's
-//! min-max encoding and are not part of the model output, so they do not
-//! appear here.
 
 use crate::forecast::Forecast;
 use ubloom_model::OUT_DIM;

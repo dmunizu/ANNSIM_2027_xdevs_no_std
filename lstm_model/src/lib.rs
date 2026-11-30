@@ -1,5 +1,10 @@
 //! uBLOOM bloom-forecasting LSTM, reimplemented in integer Rust.
 //!
+//! The integer kernels mirror TensorFlow Lite Micro (TFLM), Espressif's esp-nn
+//! neural-network kernels, and gemmlowp, the low-precision GEMM library whose
+//! fixed-point routines TFLM uses. Individual functions name the C routine they
+//! reproduce.
+//!
 //! This crate is the model only: no TensorFlow Lite, no C++, no heap, no
 //! floating point beyond the four output values. It is `no_std` and has no
 //! dependencies.

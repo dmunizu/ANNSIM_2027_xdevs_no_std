@@ -52,14 +52,14 @@ KNOWN_VIDS = {
     0x0403: "FTDI",
 }
 
-# Model normalisation and input quantisation. These are the original model's
-# constants, not values derived from the field dataset at runtime.
+# Normalisation and input quantisation of the trained uBLOOM model (the one
+# reimplemented in lstm_model/), not values derived from the synthetic timeline.
 MEAN = (6.52718, 15.07513, 4.92706)
 STD = (3.20832, 5.36938, 3.25677)
 MODEL_SCALE, MODEL_ZP = 0.05307948961853981, -92
 
 # Generic seasonal baselines at mid-month. They are rounded, broad values, not
-# a statistical fit to the field dataset.
+# a statistical fit to measured data.
 TEMP_BY_MONTH = (5.0, 4.0, 6.0, 10.0, 15.0, 19.0,
                  22.0, 23.0, 20.0, 16.0, 11.0, 7.0)
 PHYCO_BY_MONTH = (6.0, 6.0, 5.0, 5.0, 4.5, 5.0,
