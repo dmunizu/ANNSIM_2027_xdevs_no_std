@@ -1,0 +1,27 @@
+[package]
+name = "host-impl"
+version = "0.1.0"
+edition = "2024"
+description = "Hosted tokio runner for the same uBLOOM DEVS models used on the ESP32-C6"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "host_impl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "host_impl"
+path = "src/main.rs"
+
+[dependencies]
+devs-models = { path = "../devs_models", default-features = false, features = ["tokio"] }
+xdevs-no-std = { git = "https://github.com/iscar-ucm/xdevs_no_std.rs", branch = "duration", features = ["tokio"] }
+rand = "0.10.3"
+rumqttc = { version = "0.25.1", default-features = false }
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "time",
+    "sync",
+] }
