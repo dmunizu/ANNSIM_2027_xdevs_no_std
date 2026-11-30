@@ -13,15 +13,15 @@ const PHYCOCYANIN_STD_UG_L: f32 = 3.25677;
 #[derive(xdevs::Bag)]
 pub struct ForecastInput {
     /// A complete feature window for the forecaster.
-    window: Port<Window, 1>,
+    pub window: Port<Window, 1>,
     /// A new alert threshold, in the target physical unit.
-    threshold: Port<f32, 1>,
+    pub threshold: Port<f32, 1>,
 }
 
 #[derive(xdevs::Bag)]
 pub struct ForecastOutput {
-    forecast: Port<Physical, 1>,
-    alerts: [Port<bool, 1>; OUT_DIM],
+    pub forecast: Port<Physical, 1>,
+    pub alerts: [Port<bool, 1>; OUT_DIM],
 }
 
 #[xdevs::coupled]
