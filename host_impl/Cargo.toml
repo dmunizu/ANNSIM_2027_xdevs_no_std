@@ -15,7 +15,7 @@ name = "host_impl"
 path = "src/main.rs"
 
 [dependencies]
-devs-models = { path = "../devs_models", default-features = false, features = ["tokio"] }
+devs-models = { path = "../devs_models" }
 xdevs-no-std = { git = "https://github.com/iscar-ucm/xdevs_no_std.rs", branch = "duration", features = ["tokio"] }
 rand = "0.10.3"
 rumqttc = { version = "0.25.1", default-features = false }
