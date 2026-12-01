@@ -18,5 +18,3 @@ ubloom-model = { path = "../lstm_model" }
 default = []
 # Embedded targets: xdevs' Embassy backend.
 embassy = ["xdevs-no-std/embassy"]
-# Hosted targets: xdevs' tokio backend.
-tokio = ["xdevs-no-std/tokio"]

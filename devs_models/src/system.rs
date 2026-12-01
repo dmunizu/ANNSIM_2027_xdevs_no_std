@@ -42,14 +42,11 @@ impl ForecastSystem {
     }
 }
 
-// The Embassy runtime engine needs an output-subscriber bound. Tokio does not.
+// Standalone embedded engine; the hosted crate drives this system through
+// `HostSystem`, so only the Embassy backend needs the subscriber bound.
 #[cfg_attr(
     feature = "embassy",
     xdevs::rt_engine(in_channel_size = 2, out_channel_size = 5, max_out_subs = 2)
-)]
-#[cfg_attr(
-    all(feature = "tokio", not(feature = "embassy")),
-    xdevs::rt_engine(in_channel_size = 2, out_channel_size = 5)
 )]
 impl Component for ForecastSystem {
     type Kind = CoupledKind;
