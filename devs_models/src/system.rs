@@ -2,7 +2,7 @@
 //! converter and the `ThresholdAlert` atomic model.
 
 use crate::{alert::*, forecast::*, units::*};
-use ubloom_model::OUT_DIM;
+use ubloom_model::{FEATURES, OUT_DIM};
 use xdevs::prelude::*;
 
 /// Mean of the phycocyanin training series, in µg/L.
@@ -13,14 +13,14 @@ const PHYCOCYANIN_STD_UG_L: f32 = 3.25677;
 #[derive(xdevs::Bag)]
 pub struct ForecastInput {
     /// A complete feature window for the forecaster.
-    pub window: Port<Window, 1>,
+    pub window: Port<[i8; FEATURES], 1>,
     /// A new alert threshold, in the target physical unit.
     pub threshold: Port<f32, 1>,
 }
 
 #[derive(xdevs::Bag)]
 pub struct ForecastOutput {
-    pub forecast: Port<Physical, 1>,
+    pub forecast: Port<[f32; OUT_DIM], 1>,
     pub alerts: [Port<bool, 1>; OUT_DIM],
 }
 

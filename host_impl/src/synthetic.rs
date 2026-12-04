@@ -7,7 +7,7 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use xdevs::{Duration, prelude::*};
 
-use devs_models::forecast::Window;
+use devs_models::FEATURES;
 
 const BLOCK_DAYS: u32 = 4;
 const WINDOW_BLOCKS: usize = 30;
@@ -178,7 +178,7 @@ pub struct SyntheticWindowGenerator {
     start_block: usize,
     step_blocks: usize,
     remaining: Option<usize>,
-    current: Window,
+    current: [i8; FEATURES],
     sigma: Duration,
 }
 
@@ -213,7 +213,7 @@ impl SyntheticWindowGenerator {
 impl Component for SyntheticWindowGenerator {
     type Kind = AtomicKind;
     type Input = ();
-    type Output = Port<Window, 1>;
+    type Output = Port<[i8; FEATURES], 1>;
 }
 
 impl Atomic for SyntheticWindowGenerator {
@@ -307,7 +307,7 @@ fn interp_month(table: &[f64; 12], month_position: f64) -> f64 {
     table[index] * (1.0 - fraction) + table[(index + 1) % 12] * fraction
 }
 
-fn encode_window(blocks: &[Block; WINDOW_BLOCKS]) -> Window {
+fn encode_window(blocks: &[Block; WINDOW_BLOCKS]) -> [i8; FEATURES] {
     let mut window = [0i8; WINDOW_LEN];
     for (timestep, block) in blocks.iter().enumerate() {
         let values = [block.month as f64, block.temp, block.phyco];

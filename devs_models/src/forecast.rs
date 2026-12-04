@@ -8,18 +8,13 @@
 use ubloom_model::{FEATURES, OUT_DIM, predict};
 use xdevs::{Duration, prelude::*};
 
-/// One complete model input, what `predict` consumes.
-pub type Window = [i8; FEATURES];
-
-/// LSTM output: one forecast value for every 4-day horizon, in standard
-/// deviations of the phycocyanin training series.
-pub type Forecast = [f32; OUT_DIM];
-
 /// Applies the LSTM to each window it receives.
 ///
 /// Passive until the first window arrives. Each window produces one forecast.
 pub struct Forecaster {
-    forecast: Forecast,
+    /// One forecast value for every 4-day horizon, in standard deviations of
+    /// the phycocyanin training series.
+    forecast: [f32; OUT_DIM],
     sigma: Duration,
 }
 
@@ -40,8 +35,8 @@ impl Default for Forecaster {
 
 impl Component for Forecaster {
     type Kind = AtomicKind;
-    type Input = Port<Window, 1>;
-    type Output = Port<Forecast, 1>;
+    type Input = Port<[i8; FEATURES], 1>;
+    type Output = Port<[f32; OUT_DIM], 1>;
 }
 
 impl Atomic for Forecaster {

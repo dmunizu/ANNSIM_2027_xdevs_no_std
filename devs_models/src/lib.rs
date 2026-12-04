@@ -11,3 +11,10 @@ pub mod system;
 pub mod units;
 
 pub use system::ForecastSystem;
+
+/// Number of forecast horizons produced by the model. Alert events carry an
+/// index in `0..OUT_DIM`.
+pub use ubloom_model::OUT_DIM;
+
+/// Number of input features in one model window.
+pub use ubloom_model::FEATURES;

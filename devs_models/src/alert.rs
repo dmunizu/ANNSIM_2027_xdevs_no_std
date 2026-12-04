@@ -6,7 +6,6 @@
 //! `true` on the transition into alert and `false` on the transition out of it.
 //! A horizon that stays on the same side of the threshold produces no output.
 
-use crate::units::Physical;
 use ubloom_model::OUT_DIM;
 use xdevs::{Duration, prelude::*};
 
@@ -14,7 +13,7 @@ use xdevs::{Duration, prelude::*};
 #[derive(xdevs::Bag)]
 pub struct ThresholdAlertInput {
     /// The converted forecast values.
-    pub forecast: Port<Physical, 1>,
+    pub forecast: Port<[f32; OUT_DIM], 1>,
     /// A new threshold, in the same unit as the forecast values.
     pub threshold: Port<f32, 1>,
 }
@@ -26,7 +25,7 @@ pub struct ThresholdAlert {
     /// Level of every horizon as of the last processed forecast.
     level: [bool; OUT_DIM],
     /// Last forecast, retained so a threshold change can re-evaluate it.
-    last_forecast: Option<Physical>,
+    last_forecast: Option<[f32; OUT_DIM]>,
     threshold: f32,
     sigma: Duration,
 }
@@ -46,7 +45,7 @@ impl ThresholdAlert {
 
     /// Compares every horizon against the current threshold and queues any
     /// level changes for the next `lambda`.
-    fn update_levels(&mut self, forecast: &Physical) {
+    fn update_levels(&mut self, forecast: &[f32; OUT_DIM]) {
         for ((&value, level), alert) in forecast
             .iter()
             .zip(self.level.iter_mut())
