@@ -6,12 +6,8 @@
 //! (µg/L, °C, ...) is whatever unit those parameters are expressed in, no unit
 //! is hard-coded here.
 
-use crate::forecast::Forecast;
 use ubloom_model::OUT_DIM;
 use xdevs::{Duration, prelude::*};
-
-/// One physical value per horizon, in the unit defined by the model parameters.
-pub type Physical = [f32; OUT_DIM];
 
 /// Converts one standard score to the target physical unit.
 #[inline]
@@ -27,7 +23,9 @@ pub fn standard_to_physical(mean: f32, std: f32, sigma: f32) -> f32 {
 pub struct SigmaToUnits {
     mean: f32,
     std: f32,
-    values: Physical,
+    /// One physical value per horizon, in the unit defined by the model
+    /// parameters.
+    values: [f32; OUT_DIM],
     sigma: Duration,
 }
 
@@ -45,8 +43,8 @@ impl SigmaToUnits {
 
 impl Component for SigmaToUnits {
     type Kind = AtomicKind;
-    type Input = Port<Forecast, 1>;
-    type Output = Port<Physical, 1>;
+    type Input = Port<[f32; OUT_DIM], 1>;
+    type Output = Port<[f32; OUT_DIM], 1>;
 }
 
 impl Atomic for SigmaToUnits {

@@ -9,11 +9,10 @@
 
 use core::{fmt::Write as _, mem::size_of, num::NonZero};
 
-use devs_models::ForecastSystem;
-use devs_models::forecast::Window;
 use devs_models::system::{
     ForecastSystemInputEnum, ForecastSystemOutputEnum, ForecastSystemReceiver, ForecastSystemSender,
 };
+use devs_models::{FEATURES, ForecastSystem, OUT_DIM};
 use embassy_executor::Spawner;
 use embassy_futures::select::{Either3, select3};
 use embassy_net::{
@@ -69,8 +68,6 @@ const TOPIC_ALERTS: &str = "annsim_2027_xdevs/alerts";
 const TOPIC_THRESHOLD: &str = "annsim_2027_xdevs/threshold";
 /// Initial alert threshold in µg/L; runtime updates arrive on `TOPIC_THRESHOLD`.
 const ALERT_THRESHOLD_UG_L: f32 = f32::MAX; // no alert until the first threshold update arrives
-/// Number of forecast horizons; alert events carry an index in `0..N_HORIZONS`.
-const N_HORIZONS: usize = 4;
 // Keepalive offered in CONNECT; the broker disconnects after 1.5x this without traffic.
 const KEEP_ALIVE_SECS: u16 = 60;
 // PINGREQ interval, comfortably below the keepalive the broker enforces.
@@ -81,7 +78,7 @@ const SOCKET_TIMEOUT: Duration = Duration::from_secs(90);
 /// Upper bound for a formatted payload.
 const PAYLOAD_LEN: usize = 64;
 /// One window on the wire: one int8 per feature.
-const WINDOW_LEN: usize = size_of::<Window>();
+const WINDOW_LEN: usize = size_of::<[i8; FEATURES]>();
 /// COBS removes every zero byte, so a zero can delimit frames unambiguously
 /// even though any int8 may appear in the payload.
 const FRAME_END: u8 = 0x00;
@@ -266,7 +263,7 @@ fn parse_threshold(payload: &[u8]) -> Option<f32> {
 /// state and lights the LED while any horizon is in alert.
 #[embassy_executor::task]
 async fn led_task(mut receiver: ForecastSystemReceiver, mut led: Output<'static>) {
-    let mut alerts = [false; N_HORIZONS];
+    let mut alerts = [false; OUT_DIM];
 
     loop {
         match receiver.recv().await {
@@ -335,7 +332,7 @@ async fn uart_task(mut uart: Uart<'static, esp_hal::Async>, input: ForecastSyste
             continue;
         }
 
-        let window: Window = core::array::from_fn(|i| frame[i] as i8);
+        let window = core::array::from_fn(|i| frame[i] as i8);
 
         // Blocks while the engine still holds the previous window (bounded channel).
         let _ = input.send(ForecastSystemInputEnum::Window(window)).await;
