@@ -1,0 +1,16 @@
+[package]
+name = "mqtt_viewer"
+version = "0.1.0"
+edition = "2024"
+description = "MQTT viewer for the ANNSIM 2027 uBLOOM demonstration"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "mqtt_viewer"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+rumqttc = { version = "0.25.1", default-features = false }
+std_sim = { path = "../std_sim" }

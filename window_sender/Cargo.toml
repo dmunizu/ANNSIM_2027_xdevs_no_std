@@ -1,0 +1,25 @@
+[package]
+name = "window_sender"
+version = "0.1.0"
+edition = "2024"
+description = "Send synthetic uBLOOM input windows to the ESP32-C6 over UART"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "window_sender"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+cobs = "0.5"
+std_sim = { path = "../std_sim" }
+xdevs-no-std = { git = "https://github.com/iscar-ucm/xdevs_no_std.rs", branch = "duration", features = ["tokio"] }
+serialport = { version = "4.10", default-features = false }
+tokio = { version = "1", features = [
+    "rt",
+    "macros",
+    "time",
+    "sync",
+    "signal",
+] }

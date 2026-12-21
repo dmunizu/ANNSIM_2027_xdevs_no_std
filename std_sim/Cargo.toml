@@ -1,0 +1,27 @@
+[package]
+name = "std_sim"
+version = "0.1.0"
+edition = "2024"
+description = "Hosted DEVS models and applications using std for the ANNSIM 2027 uBLOOM demonstration"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "std_sim"
+path = "src/lib.rs"
+
+[dependencies]
+xdevs-no-std = { git = "https://github.com/iscar-ucm/xdevs_no_std.rs", branch = "duration", features = [
+    "tokio",
+] }
+devs-models = { path = "../devs_models" }
+crossterm = "0.29"
+rand = "0.10.5"
+rand_distr = "0.6"
+time = { version = "0.3", features = ["local-offset"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+
+[features]
+default = []
+# Top-level Rtengine generation for `HostSystem`.
+top = []
