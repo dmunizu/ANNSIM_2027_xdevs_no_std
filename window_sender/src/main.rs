@@ -12,7 +12,10 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use serialport::{SerialPort, SerialPortInfo, SerialPortType};
-use std_sim::{GeneratorConfig, Scenario, SyntheticWindowGenerator};
+use std_sim::{
+    GeneratorConfig, Scenario, SyntheticWindowGenerator, decode_window,
+    synthetic::{SENSORS, WINDOW_BLOCKS as GEN_WINDOW_BLOCKS},
+};
 use xdevs::{
     Duration,
     export::Clock,
@@ -103,18 +106,13 @@ async fn run() -> Result<(), String> {
     let step_blocks = ((args.step_days as f64 / BLOCK_DAYS as f64).round() as u32).max(1);
     let step_days = step_blocks * BLOCK_DAYS;
 
-    println!(
-        "source: synthetic timeline, seed {}",
-        args.seed
-    );
+    println!("source: synthetic timeline, seed {}", args.seed);
     println!(
         "  scenario: {}, {} days between windows",
         args.scenario.as_str(),
         step_days
     );
-    println!(
-        "  window: {WINDOW_BLOCKS} blocks x {BLOCK_DAYS} days = {WINDOW_DAYS} days"
-    );
+    println!("  window: {WINDOW_BLOCKS} blocks x {BLOCK_DAYS} days = {WINDOW_DAYS} days");
     println!("  encoding: z-scored model codes");
 
     let mut serial: Option<Box<dyn SerialPort>> = if args.dry_run {
@@ -148,7 +146,8 @@ async fn run() -> Result<(), String> {
                 return;
             }
 
-            println!("[{sent:04}] {} B", payload.len());
+            println!("[{sent}] {} B", payload.len());
+            print_window_values(window);
             if args.dry_run && sent == 0 {
                 println!("  frame: {}", hex(&payload));
             }
@@ -194,6 +193,26 @@ async fn run() -> Result<(), String> {
     Ok(())
 }
 
+fn print_window_values(window: &[i8; GEN_WINDOW_BLOCKS * SENSORS]) {
+    let decoded = decode_window(window);
+    let (mut month_min, mut month_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut temp_min, mut temp_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut phyco_min, mut phyco_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &[month, temp, phyco] in &decoded {
+        month_min = month_min.min(month);
+        month_max = month_max.max(month);
+        temp_min = temp_min.min(temp);
+        temp_max = temp_max.max(temp);
+        phyco_min = phyco_min.min(phyco);
+        phyco_max = phyco_max.max(phyco);
+    }
+
+    println!(
+        "month {:.0}-{:.0} | temp {:.1}-{:.1} C | phyco {:.1}-{:.1} ug/L",
+        month_min, month_max, temp_min, temp_max, phyco_min, phyco_max,
+    );
+}
+
 fn parse_scenario(value: &str) -> Result<Scenario, String> {
     Scenario::parse(value).ok_or_else(|| {
         format!(
@@ -222,9 +241,7 @@ fn rate_period(rate: f64) -> Duration {
     if rate == 0.0 {
         Duration::ZERO
     } else {
-        let micros = (1_000_000.0 / rate)
-            .round()
-            .clamp(1.0, u64::MAX as f64) as u64;
+        let micros = (1_000_000.0 / rate).round().clamp(1.0, u64::MAX as f64) as u64;
         Duration::from_micros(micros)
     }
 }

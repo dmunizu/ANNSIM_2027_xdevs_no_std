@@ -10,8 +10,8 @@ use xdevs::{Duration, prelude::*};
 use devs_models::FEATURES;
 
 const BLOCK_DAYS: u32 = 4;
-const SENSORS: usize = 3;
-const WINDOW_BLOCKS: usize = FEATURES / SENSORS;
+pub const SENSORS: usize = 3;
+pub const WINDOW_BLOCKS: usize = FEATURES / SENSORS;
 const TIMELINE_YEAR: i32 = 2010;
 
 const TEMP_BY_MONTH: [f64; 12] = [
@@ -249,6 +249,21 @@ fn interp_month(table: &[f64; 12], month_position: f64) -> f64 {
     let index = position as usize;
     let fraction = position - index as f64;
     table[index] * (1.0 - fraction) + table[(index + 1) % 12] * fraction
+}
+
+/// Decodes the quantized model codes of a window back to physical values.
+///
+/// Returns `[timestep][sensor]` where the sensors are month, temperature
+/// (degrees Celsius) and phycocyanin (ug/L).
+pub fn decode_window(window: &[i8; FEATURES]) -> [[f64; SENSORS]; WINDOW_BLOCKS] {
+    let mut decoded = [[0.0; SENSORS]; WINDOW_BLOCKS];
+    for (timestep, codes) in window.as_chunks::<SENSORS>().0.iter().enumerate() {
+        for (sensor, &code) in codes.iter().enumerate() {
+            let z = (f64::from(code) - f64::from(MODEL_ZP)) * MODEL_SCALE;
+            decoded[timestep][sensor] = z * STD[sensor] + MEAN[sensor];
+        }
+    }
+    decoded
 }
 
 #[inline]

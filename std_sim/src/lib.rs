@@ -9,7 +9,7 @@ pub mod synthetic;
 pub mod system;
 pub mod viewer;
 
-pub use synthetic::{GeneratorConfig, Scenario, SyntheticWindowGenerator};
+pub use synthetic::{GeneratorConfig, Scenario, SyntheticWindowGenerator, decode_window};
 pub use system::HostSystem;
 #[cfg(feature = "top")]
 pub use system::{HostSystemOutputEnum, HostSystemReceiver, HostSystemSender};

@@ -79,6 +79,7 @@ pub async fn outgoing(
     const DRAIN: Duration = Duration::from_millis(500);
 
     let mut forecasts = 0;
+    let mut published = 0;
     let mut drain_at = None;
 
     loop {
@@ -97,13 +98,14 @@ pub async fn outgoing(
         match event {
             Ok(HostSystemOutputEnum::Forecast(values)) => {
                 let payload = format!("{},{},{},{}", values[0], values[1], values[2], values[3]);
-                println!("forecast -> {payload}");
+                println!("[{published}] forecast -> {payload}");
                 if let Err(error) = client
                     .publish(TOPIC_FORECASTS, QoS::AtMostOnce, false, payload)
                     .await
                 {
                     eprintln!("mqtt publish forecasts: {error}");
                 }
+                published += 1;
                 forecasts += 1;
                 if expected == Some(forecasts) {
                     drain_at = Some(tokio::time::Instant::now() + DRAIN);
@@ -111,13 +113,14 @@ pub async fn outgoing(
             }
             Ok(HostSystemOutputEnum::Alerts((horizon, active))) => {
                 let payload = format!("{horizon},{active}");
-                println!("alert -> {payload}");
+                println!("[{published}] alert -> {payload}");
                 if let Err(error) = client
                     .publish(TOPIC_ALERTS, QoS::AtMostOnce, false, payload)
                     .await
                 {
                     eprintln!("mqtt publish alerts: {error}");
                 }
+                published += 1;
             }
             Err(_) => {}
         }
