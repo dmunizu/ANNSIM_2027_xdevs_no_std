@@ -1,11 +1,12 @@
 //! Standalone full DEVS simulation with the viewer wired directly to the
 //! simulation output (no MQTT).
 
+use std::io;
 use std::process::ExitCode;
 
 use devs_models::TransmissionDelay;
 use devs_models::system::ForecastOutput;
-use std_sim::viewer::{Terminal, TerminalKey, ThresholdInput, ViewerApp};
+use std_sim::viewer::{ViewerAction, ViewerSession};
 use std_sim::{GeneratorConfig, HostSystem, Scenario};
 use xdevs::{Duration, RtConfig, export::Clock, prelude::*};
 
@@ -155,87 +156,62 @@ fn value(args: &mut impl Iterator<Item = String>, name: &str) -> String {
     })
 }
 
+fn terminal_error(error: io::Error) -> String {
+    format!("terminal error: {error}")
+}
+
 async fn run() -> Result<(), String> {
     let args = parse_args();
-    if !Terminal::is_interactive() {
+    if !ViewerSession::is_interactive() {
         return Err("std_sim requires an interactive terminal".to_owned());
     }
 
-    let mut app = ViewerApp::new("synthetic generator -> ForecastSystem");
     let mut engine = SimulationSystem::new(args.generator, args.delay).into_rt_engine();
     let threshold_sender = engine.sender();
     let mut output_receiver = engine
         .receiver()
         .expect("simulation output channel subscriber slot");
 
-    let mut terminal = Terminal::enter().map_err(|error| format!("terminal error: {error}"))?;
-    terminal
-        .draw_panel(&app.render_panel())
-        .map_err(|error| format!("terminal error: {error}"))?;
+    let mut session =
+        ViewerSession::open("synthetic generator -> ForecastSystem").map_err(terminal_error)?;
 
     let simulation = engine.simulate_rt(Duration::MAX, RtConfig::<Clock>::default());
     tokio::pin!(simulation);
 
     loop {
-        let mut redraw = false;
-        let mut poll_keys = false;
-
         tokio::select! {
             _ = simulation.as_mut() => break,
             output = output_receiver.recv() => {
                 match output {
                     Ok(SimulationSystemOutputEnum::Forecast(values)) => {
-                        app.on_forecast_values(values);
-                        redraw = true;
+                        session
+                            .on_forecast_values(values)
+                            .map_err(terminal_error)?;
                     }
                     Ok(SimulationSystemOutputEnum::Alerts((horizon, active))) => {
-                        app.on_alert_state(horizon, active);
-                        redraw = true;
+                        session
+                            .on_alert_state(horizon, active)
+                            .map_err(terminal_error)?;
                     }
                     Err(_) => break,
                 }
             }
             _ = tokio::time::sleep(std::time::Duration::from_millis(50)) => {
-                poll_keys = true;
-            }
-        }
-
-        if redraw {
-            terminal
-                .draw_panel(&app.render_panel())
-                .map_err(|error| format!("terminal error: {error}"))?;
-        }
-
-        if poll_keys {
-            match terminal
-                .read_key(std::time::Duration::ZERO)
-                .map_err(|error| format!("terminal error: {error}"))?
-            {
-                Some(TerminalKey::Quit) => break,
-                Some(TerminalKey::Threshold) => {
-                    let input = terminal
-                        .prompt_line("New threshold in ug/L (blank to cancel): ")
-                        .map_err(|error| format!("terminal error: {error}"))?;
-                    match input {
-                        None => app.set_threshold_cancelled(),
-                        Some(text) => match app.submit_threshold_input(&text) {
-                            ThresholdInput::Cancelled | ThresholdInput::Invalid => {}
-                            ThresholdInput::Value(value) => {
-                                let sent = threshold_sender.send(value as f32).await.is_ok();
-                                app.threshold_result(value, sent);
-                            }
-                        },
+                match session.poll_key().map_err(terminal_error)? {
+                    Some(ViewerAction::Quit) => break,
+                    Some(ViewerAction::SetThreshold(value)) => {
+                        let sent = threshold_sender.send(value as f32).await.is_ok();
+                        session
+                            .threshold_result(value, sent)
+                            .map_err(terminal_error)?;
                     }
-                    terminal
-                        .draw_panel(&app.render_panel())
-                        .map_err(|error| format!("terminal error: {error}"))?;
+                    None => {}
                 }
-                None => {}
             }
         }
     }
 
-    drop(terminal);
+    drop(session);
     println!();
     Ok(())
 }

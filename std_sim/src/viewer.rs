@@ -1,8 +1,9 @@
 //! Terminal viewer and threshold configuration application.
 //!
 //! This module contains the viewer application itself: payload parsing, state
-//! updates, panel rendering, threshold input validation and terminal key
-//! handling. MQTT transport is supplied by the `mqtt_viewer` binary.
+//! updates, panel rendering, threshold input validation and the shared
+//! interactive session. MQTT transport is supplied by the `mqtt_viewer` binary
+//! and the standalone simulation supplies updates directly.
 
 use std::io::{self, IsTerminal, Write};
 use std::time::Duration;
@@ -329,5 +330,109 @@ impl Drop for Terminal {
         if self.raw {
             let _ = terminal::disable_raw_mode();
         }
+    }
+}
+
+/// Action requested by the interactive session that needs the transport.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ViewerAction {
+    Quit,
+    SetThreshold(f64),
+}
+
+/// Owns the viewer state and terminal, including the interactive threshold flow.
+///
+/// Transports feed updates into the session and handle [`ViewerAction`] values
+/// returned by [`ViewerSession::poll_key`]. Sending a threshold and reporting
+/// its outcome stays with the transport.
+pub struct ViewerSession {
+    app: ViewerApp,
+    terminal: Terminal,
+}
+
+impl ViewerSession {
+    /// Whether stdin and stdout are attached to a terminal.
+    pub fn is_interactive() -> bool {
+        Terminal::is_interactive()
+    }
+
+    /// Enter the terminal and draw the initial panel.
+    pub fn open(source: impl Into<String>) -> io::Result<Self> {
+        let app = ViewerApp::new(source);
+        let mut terminal = Terminal::enter()?;
+        terminal.draw_panel(&app.render_panel())?;
+        Ok(Self { app, terminal })
+    }
+
+    fn draw(&mut self) -> io::Result<()> {
+        self.terminal.draw_panel(&self.app.render_panel())
+    }
+
+    /// Apply forecast values directly from a simulation and redraw.
+    pub fn on_forecast_values(&mut self, values: [f32; 4]) -> io::Result<()> {
+        self.app.on_forecast_values(values);
+        self.draw()
+    }
+
+    /// Apply an alert state directly from a simulation and redraw.
+    pub fn on_alert_state(&mut self, horizon: usize, raised: bool) -> io::Result<()> {
+        self.app.on_alert_state(horizon, raised);
+        self.draw()
+    }
+
+    /// Apply a forecast payload and redraw, including rejected payloads so the
+    /// bad-message count is shown immediately.
+    pub fn on_forecast_payload(&mut self, payload: &str) -> io::Result<bool> {
+        let accepted = self.app.on_forecast_payload(payload);
+        self.draw()?;
+        Ok(accepted)
+    }
+
+    /// Apply an alert payload and redraw, including rejected payloads so the
+    /// bad-message count is shown immediately.
+    pub fn on_alert_payload(&mut self, payload: &str) -> io::Result<bool> {
+        let accepted = self.app.on_alert_payload(payload);
+        self.draw()?;
+        Ok(accepted)
+    }
+
+    /// Poll for a key and handle any viewer-local input.
+    ///
+    /// Invalid or cancelled threshold input is redrawn here. A valid threshold
+    /// is returned to the caller; after sending it, call
+    /// [`ViewerSession::threshold_result`] to report the outcome and redraw.
+    pub fn poll_key(&mut self) -> io::Result<Option<ViewerAction>> {
+        match self.terminal.read_key(Duration::ZERO)? {
+            None => Ok(None),
+            Some(TerminalKey::Quit) => Ok(Some(ViewerAction::Quit)),
+            Some(TerminalKey::Threshold) => {
+                let input = self
+                    .terminal
+                    .prompt_line("New threshold in ug/L (blank to cancel): ")?;
+                let value = match input {
+                    None => {
+                        self.app.set_threshold_cancelled();
+                        None
+                    }
+                    Some(text) => match self.app.submit_threshold_input(&text) {
+                        ThresholdInput::Cancelled | ThresholdInput::Invalid => None,
+                        ThresholdInput::Value(value) => Some(value),
+                    },
+                };
+                match value {
+                    Some(value) => Ok(Some(ViewerAction::SetThreshold(value))),
+                    None => {
+                        self.draw()?;
+                        Ok(None)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Report whether a requested threshold update was delivered and redraw.
+    pub fn threshold_result(&mut self, value: f64, updated: bool) -> io::Result<()> {
+        self.app.threshold_result(value, updated);
+        self.draw()
     }
 }

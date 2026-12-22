@@ -2,15 +2,16 @@
 //!
 //! The viewer and threshold configuration application lives in
 //! `std_sim::viewer`. This binary connects to MQTT, subscribes to the forecast
-//! and alert topics, feeds incoming payloads into [`ViewerApp`], and publishes
+//! and alert topics, feeds incoming payloads into [`ViewerSession`], and publishes
 //! threshold updates requested by the application.
 
+use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
 use rumqttc::{Client, Connection, Event, MqttOptions, Packet, QoS, RecvTimeoutError};
-use std_sim::viewer::{self, Terminal, TerminalKey, ThresholdInput, ViewerApp};
+use std_sim::viewer::{ViewerAction, ViewerSession, threshold_payload};
 
 const TOPIC_FORECASTS: &str = "annsim_2027_xdevs/forecasts";
 const TOPIC_ALERTS: &str = "annsim_2027_xdevs/alerts";
@@ -54,7 +55,7 @@ fn mqtt_options(client_id: String, host: &str, port: u16) -> MqttOptions {
 }
 
 fn run(args: Args) -> Result<(), String> {
-    if !Terminal::is_interactive() {
+    if !ViewerSession::is_interactive() {
         return Err("viewer requires an interactive terminal".to_owned());
     }
 
@@ -64,7 +65,6 @@ fn run(args: Args) -> Result<(), String> {
         .unwrap_or_else(|| "localhost".to_owned());
     let port = args.port;
     let broker = format!("mqtt://{host}:{port}");
-    let mut app = ViewerApp::new(&broker);
 
     let client_id = args
         .client_id
@@ -76,7 +76,11 @@ fn run(args: Args) -> Result<(), String> {
         .map_err(|reason| format!("cannot reach the broker at {host}:{port} ({reason})."))?;
     subscribe(&client)?;
 
-    run_interactive(&mut app, &client, &mut connection)
+    run_interactive(&broker, &client, &mut connection)
+}
+
+fn terminal_error(error: io::Error) -> String {
+    format!("terminal error: {error}")
 }
 
 fn wait_for_connack(connection: &mut Connection, timeout: Duration) -> Result<(), String> {
@@ -108,46 +112,51 @@ fn subscribe(client: &Client) -> Result<(), String> {
     Ok(())
 }
 
-fn process_event(event: Event, client: &Client, app: &mut ViewerApp) -> Result<bool, String> {
+enum EventError {
+    Mqtt(String),
+    Terminal(io::Error),
+}
+
+fn process_event(
+    event: Event,
+    client: &Client,
+    session: &mut ViewerSession,
+) -> Result<(), EventError> {
     match event {
         Event::Incoming(Packet::ConnAck(_)) => {
-            subscribe(client)?;
-            Ok(false)
+            subscribe(client).map_err(EventError::Mqtt)?;
+            Ok(())
         }
         Event::Incoming(Packet::Publish(publish)) => {
             let payload = String::from_utf8_lossy(&publish.payload);
             if publish.topic == TOPIC_FORECASTS {
-                Ok(app.on_forecast_payload(&payload))
+                session
+                    .on_forecast_payload(&payload)
+                    .map_err(EventError::Terminal)?;
             } else if publish.topic == TOPIC_ALERTS {
-                Ok(app.on_alert_payload(&payload))
-            } else {
-                Ok(false)
+                session
+                    .on_alert_payload(&payload)
+                    .map_err(EventError::Terminal)?;
             }
+            Ok(())
         }
-        _ => Ok(false),
+        _ => Ok(()),
     }
 }
 
 fn run_interactive(
-    app: &mut ViewerApp,
+    source: &str,
     client: &Client,
     connection: &mut Connection,
 ) -> Result<(), String> {
-    let mut terminal = Terminal::enter().map_err(|error| format!("terminal error: {error}"))?;
-    terminal
-        .draw_panel(&app.render_panel())
-        .map_err(|error| format!("terminal error: {error}"))?;
+    let mut session = ViewerSession::open(source).map_err(terminal_error)?;
 
     loop {
         match connection.recv_timeout(Duration::from_millis(50)) {
-            Ok(Ok(event)) => match process_event(event, client, app) {
-                Ok(true) => {
-                    terminal
-                        .draw_panel(&app.render_panel())
-                        .map_err(|error| format!("terminal error: {error}"))?;
-                }
-                Ok(false) => {}
-                Err(error) => eprintln!("mqtt: {error}"),
+            Ok(Ok(event)) => match process_event(event, client, &mut session) {
+                Ok(()) => {}
+                Err(EventError::Mqtt(error)) => eprintln!("mqtt: {error}"),
+                Err(EventError::Terminal(error)) => return Err(terminal_error(error)),
             },
             Ok(Err(error)) => {
                 eprintln!("mqtt: {error}");
@@ -157,37 +166,22 @@ fn run_interactive(
             Err(RecvTimeoutError::Disconnected) => break,
         }
 
-        match terminal
-            .read_key(Duration::ZERO)
-            .map_err(|error| format!("terminal error: {error}"))?
-        {
-            Some(TerminalKey::Quit) => break,
-            Some(TerminalKey::Threshold) => {
-                let input = terminal
-                    .prompt_line("New threshold in ug/L (blank to cancel): ")
-                    .map_err(|error| format!("terminal error: {error}"))?;
-                match input {
-                    None => app.set_threshold_cancelled(),
-                    Some(text) => match app.submit_threshold_input(&text) {
-                        ThresholdInput::Cancelled | ThresholdInput::Invalid => {}
-                        ThresholdInput::Value(value) => {
-                            let payload = viewer::threshold_payload(value);
-                            let published = client
-                                .publish(TOPIC_THRESHOLD, QoS::AtMostOnce, true, payload)
-                                .is_ok();
-                            app.threshold_result(value, published);
-                        }
-                    },
-                }
-                terminal
-                    .draw_panel(&app.render_panel())
-                    .map_err(|error| format!("terminal error: {error}"))?;
+        match session.poll_key().map_err(terminal_error)? {
+            Some(ViewerAction::Quit) => break,
+            Some(ViewerAction::SetThreshold(value)) => {
+                let payload = threshold_payload(value);
+                let published = client
+                    .publish(TOPIC_THRESHOLD, QoS::AtMostOnce, true, payload)
+                    .is_ok();
+                session
+                    .threshold_result(value, published)
+                    .map_err(terminal_error)?;
             }
             None => {}
         }
     }
 
-    drop(terminal);
+    drop(session);
     let _ = client.disconnect();
     println!();
     Ok(())
